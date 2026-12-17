@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Administração</title>
+<style>
+:root{--f:#eef2f1;--c:#fff;--t:#14282b;--m:#0b6e69;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--f:#102023;--c:#182d31;--t:#eaf2f1;--m:#63cfc4;color-scheme:dark}}
+body{margin:0;background:var(--f);color:var(--t);font:16px/1.5 system-ui,sans-serif}
+main{max-width:40rem;margin:auto;padding:1rem}
+input,textarea,button{box-sizing:border-box;width:100%;padding:.7rem;margin:.3rem 0;font:inherit;color:var(--t);background:var(--c);border:2px solid var(--m);border-radius:6px}
+button{background:var(--m);color:#fff;font-weight:600;cursor:pointer}
+label{display:block}label input{width:auto;margin-right:.5rem}
+.v{background:var(--c);padding:.7rem;margin-top:.6rem;border-radius:6px}
+#msg{font-weight:600}
+</style></head><body><main>
+<h1>Administração</h1>
+<p id="msg" role="status"></p>
+<form id="login"><input id="em" type="email" placeholder="E-mail" autocomplete="username" required>
+<input id="pw" type="password" placeholder="Palavra-passe" autocomplete="current-password" required>
+<button>Entrar</button></form>
+<div id="painel" hidden>
+<h2>Nova vaga</h2>
+<form id="nova">
+<input id="titulo" placeholder="Cargo" required><input id="empresa" placeholder="Empresa" required>
+<input id="local" placeholder="Local"><textarea id="desc" rows="4" placeholder="Descrição e requisitos" required></textarea>
+<textarea id="como" rows="3" placeholder="Como se candidatar (inclua a fonte)" required></textarea>
+<input id="prazo" type="date">
+<label><input id="dest" type="checkbox">Vaga em destaque (7 dias no topo)</label>
+<button>Publicar vaga</button></form>
+<h2>Vagas</h2><div id="lista"></div></div>
+<script>
+const U="https://rodliifoaiyhjwmkqcdv.supabase.co",K="sb_publishable_aGzG5pZo383TsjR0RWlWiQ_pa3wcPbD";
+let tok=null;const $=i=>document.getElementById(i);
+function aviso(t){$("msg").textContent=t}
+async function api(p,o={}){
+  const h={apikey:K,"Content-Type":"application/json",...(tok?{Authorization:"Bearer "+tok}:{}),...(o.headers||{})};
+  const r=await fetch(U+p,{...o,headers:h});
+  const t=await r.text();
+  if(!r.ok)throw new Error(r.status===401||r.status===403?"Sem permissão ou sessão expirada. Entre outra vez.":t.slice(0,150));
+  return t?JSON.parse(t):null;
+}
+async function carregar(){
+  const vs=await api("/rest/v1/vagas?select=id,titulo,empresa,prazo&order=criada_em.desc");
+  $("lista").replaceChildren(...vs.map(v=>{
+    const d=document.createElement("div");d.className="v";
+    const t=document.createElement("strong");t.textContent=v.titulo;
+    const e=document.createElement("div");e.textContent=v.empresa+(v.prazo?" · até "+v.prazo:"");
+    const b=document.createElement("button");b.textContent="Apagar";let pronto=false;
+    b.onclick=async()=>{
+      if(!pronto){pronto=true;b.textContent="Toque outra vez para confirmar";return}
+      try{await api("/rest/v1/vagas?id=eq."+v.id,{method:"DELETE"});aviso("Vaga apagada.");carregar()}catch(x){aviso(x.message)}
+    };
+    d.append(t,e,b);return d}));
+}
+$("login").onsubmit=async ev=>{ev.preventDefault();
+  try{const j=await api("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email:$("em").value.trim(),password:$("pw").value})});
+    tok=j.access_token;$("pw").value="";$("login").hidden=true;$("painel").hidden=false;aviso("");await carregar()}
+  catch(x){aviso("Não foi possível entrar. Confira o e-mail e a palavra-passe.")}};
+$("nova").onsubmit=async ev=>{ev.preventDefault();
+  const d=$("dest").checked;
+  const o={titulo:(d?"⭐ Destaque: ":"")+$("titulo").value.trim(),empresa:$("empresa").value.trim(),localizacao:$("local").value.trim()||null,
+    descricao:$("desc").value.trim(),como_candidatar:$("como").value.trim(),prazo:$("prazo").value||null};
+  if(d)o.criada_em=new Date(Date.now()+7*864e5).toISOString();
+  try{await api("/rest/v1/vagas",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify(o)});
+    $("nova").reset();aviso("Vaga publicada.");carregar()}catch(x){aviso(x.message)}};
+</script></main></body></html>

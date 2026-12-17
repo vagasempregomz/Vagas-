@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vagas de emprego</title>
+<link rel="manifest" href="vagas-2.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0b6e69">
+<style>
+:root{--fundo:#eef2f1;--folha:#fff;--texto:#14282b;--suave:#526568;--marca:#0b6e69;--prazo:#ffd45c;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--fundo:#102023;--folha:#182d31;--texto:#eaf2f1;--suave:#a5babb;--marca:#63cfc4;color-scheme:dark}}
+body{margin:0;background:var(--fundo);color:var(--texto);font:16px/1.55 system-ui,sans-serif}
+main{max-width:40rem;margin:auto;padding:1.5rem 1rem}
+h1{font-size:2.2rem;line-height:1.1;margin:0 0 1rem;border-bottom:6px solid var(--prazo);padding-bottom:.75rem}
+input{box-sizing:border-box;width:100%;padding:.8rem;font:inherit;color:var(--texto);background:var(--folha);border:2px solid var(--marca);border-radius:6px}
+article{background:var(--folha);padding:1rem;margin-top:1rem;border-radius:6px;overflow-wrap:anywhere}
+h2{margin:0;font-size:1.25rem}
+p{margin:.4rem 0}
+.meta{color:var(--suave)}
+.prazo{display:inline-block;background:var(--prazo);color:#14282b;padding:0 .5rem;font-weight:600}
+a{color:var(--marca)}
+section{margin-top:2rem;border-top:6px solid var(--prazo)}
+section h2{margin-top:1.5rem}
+button.botao{width:100%;border:0;font:inherit;font-weight:600;cursor:pointer;margin-bottom:.5rem}
+.botao{display:block;text-align:center;padding:.8rem;border-radius:6px;background:var(--prazo);color:#14282b;font-weight:600;text-decoration:none}
+summary{cursor:pointer;color:var(--marca);font-weight:600;padding:.5rem 0}
+.longo{white-space:pre-line}
+</style>
+</head>
+<body>
+<main>
+<h1>Vagas de emprego</h1>
+<div id="instalar" hidden>
+<button id="btnInstalar" class="botao" type="button">📲 Instalar aplicativo</button>
+<p id="dica" class="meta" hidden>No Chrome: toque em ⋮ e depois em “Adicionar ao ecrã principal”. No iPhone: Partilhar → Adicionar ao ecrã principal.</p>
+</div>
+<input id="busca" type="search" placeholder="Procurar por cargo, empresa ou local" aria-label="Procurar vagas">
+<p id="estado" role="status">A carregar as vagas…</p>
+<div id="lista"></div>
+<section>
+<h2>Apoie o site</h2>
+<p>O site é gratuito. Se foi útil, pode apoiar com 5, 10 ou 20 MT.</p>
+<button id="btnApoio" class="botao" type="button">💛 Apoiar o site</button>
+<div id="apoio" hidden>
+<p>Envie o valor que quiser por <strong>M-Pesa</strong> para o número:</p>
+<p><strong id="numApoio">857126245</strong></p>
+<button id="btnCopiar" class="botao" type="button">Copiar número</button>
+<a class="botao" href="https://wa.me/258857126245?text=Ol%C3%A1%2C%20apoiei%20o%20site%20de%20vagas%20com%20___%20MT%20por%20M-Pesa.">Já enviei, avisar no WhatsApp</a>
+<p class="meta">O apoio é voluntário e não dá acesso a nada extra.</p>
+</div>
+<h2>Precisa de um CV?</h2>
+<p>CV: 100 MT. CV com carta de candidatura: 250 MT. Serviço opcional, não garante emprego.</p>
+<a class="botao" href="https://wa.me/258857126245?text=Ol%C3%A1%2C%20quero%20um%20CV.">Pedir CV pelo WhatsApp</a>
+<h2>É uma empresa?</h2>
+<p>Destaque a sua vaga durante 7 dias por 500 MT.</p>
+<a class="botao" href="https://wa.me/258857126245?text=Ol%C3%A1%2C%20represento%20uma%20empresa%20e%20quero%20destacar%20uma%20vaga%20no%20site.">Destacar vaga pelo WhatsApp</a>
+</section>
+</main>
+<script>
+// Cole aqui os dados do seu projecto. Use só a chave publicável (ou "anon"), nunca a "secret" ou "service_role".
+const SUPABASE_URL = "https://rodliifoaiyhjwmkqcdv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_aGzG5pZo383TsjR0RWlWiQ_pa3wcPbD";
+
+const caixa = document.getElementById("instalar");
+const btnInstalar = document.getElementById("btnInstalar");
+const dica = document.getElementById("dica");
+let pedidoInstalar = null;
+const jaInstalada = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+if (!jaInstalada) caixa.hidden = false;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; });
+window.addEventListener("appinstalled", () => { caixa.hidden = true; });
+btnInstalar.addEventListener("click", async () => {
+  if (pedidoInstalar) {
+    pedidoInstalar.prompt();
+    await pedidoInstalar.userChoice;
+    pedidoInstalar = null;
+  } else {
+    dica.hidden = false;
+  }
+});
+
+document.getElementById("btnApoio").addEventListener("click", () => {
+  const a = document.getElementById("apoio");
+  a.hidden = !a.hidden;
+});
+document.getElementById("btnCopiar").addEventListener("click", async e => {
+  try {
+    await navigator.clipboard.writeText("857126245");
+    e.target.textContent = "Número copiado ✔";
+  } catch (err) {
+    e.target.textContent = "Número: 857126245";
+  }
+});
+
+const lista = document.getElementById("lista");
+const estado = document.getElementById("estado");
+const busca = document.getElementById("busca");
+let vagas = [];
+
+function el(tag, texto, classe) {
+  const e = document.createElement(tag);
+  e.textContent = texto;
+  if (classe) e.className = classe;
+  return e;
+}
+
+function comLinks(texto) {
+  const p = el("p", "", "longo");
+  texto.split(/(https?:\/\/[^\s]+[^\s.,;:)])/).forEach((parte, i) => {
+    if (i % 2) {
+      const a = el("a", parte);
+      a.href = parte; a.target = "_blank"; a.rel = "noopener noreferrer";
+      p.append(a);
+    } else p.append(parte);
+  });
+  return p;
+}
+
+function mostrar() {
+  const q = busca.value.trim().toLowerCase();
+  const filtradas = vagas.filter(v => [v.titulo, v.empresa, v.localizacao].join(" ").toLowerCase().includes(q));
+  lista.replaceChildren(...filtradas.map(v => {
+    const a = document.createElement("article");
+    a.append(el("h2", v.titulo), el("p", [v.empresa, v.localizacao].filter(Boolean).join(", "), "meta"));
+    if (v.prazo) a.append(el("p", "Candidaturas até " + v.prazo.split("-").reverse().join("/"), "prazo"));
+    const d = document.createElement("details");
+    d.append(el("summary", "Ver detalhes"), el("p", v.descricao, "longo"), el("h3", "Como se candidatar"), comLinks(v.como_candidatar));
+    a.append(d);
+    const pa = el("a", "Partilhar no WhatsApp", "botao");
+    pa.href = "https://wa.me/?text=" + encodeURIComponent("Vaga: " + v.titulo + " (" + v.empresa + "). Veja os detalhes: " + location.origin + location.pathname);
+    pa.target = "_blank"; pa.rel = "noopener noreferrer";
+    a.append(pa);
+    return a;
+  }));
+  estado.textContent = filtradas.length ? "" : q ? "Nenhuma vaga corresponde à pesquisa." : "Ainda não há vagas publicadas.";
+}
+
+async function carregar() {
+  if (!SUPABASE_URL.startsWith("https://")) {
+    estado.textContent = "Falta colocar o URL e a chave do Supabase neste ficheiro.";
+    return;
+  }
+  try {
+    const r = await fetch(SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/vagas?select=*&order=criada_em.desc", {
+      headers: { apikey: SUPABASE_KEY }
+    });
+    if (!r.ok) throw new Error(r.status);
+    const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Maputo" });
+    vagas = (await r.json()).filter(v => !v.prazo || v.prazo >= hoje);
+    mostrar();
+    busca.addEventListener("input", mostrar);
+  } catch (e) {
+    estado.textContent = "Não foi possível carregar as vagas. Verifique a ligação, o URL e a chave (erro: " + e.message + ").";
+  }
+}
+carregar();
+</script>
+</body>
+</html>
